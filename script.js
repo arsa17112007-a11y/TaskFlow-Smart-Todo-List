@@ -1,19 +1,22 @@
 /**
- * TaskFlow — Smart To-Do List Application
- * Vanilla JavaScript with Local Storage persistence, accessible modals,
+ * TaskFlow — Smart To-Do List Application (Full-Stack Edition)
+ * Vanilla JavaScript using Fetch API to communicate with the Flask + SQLite
+ * REST backend, with loading states, error handling, accessible modals,
  * toast notifications, theme switching, search, filtering, and sorting.
  */
 
 (() => {
   'use strict';
 
-  const STORAGE_KEY = 'taskflow.tasks.v1';
+  const API_BASE = '/api/tasks';
   const THEME_STORAGE_KEY = 'color-scheme';
   const PRIORITY_WEIGHT = { high: 3, medium: 2, low: 1 };
 
   // Application State
   const state = {
     tasks: [],
+    isLoading: false,
+    loadError: null,
     filterStatus: 'all',
     filterCategory: 'all',
     searchQuery: '',
@@ -42,6 +45,7 @@
     taskPriorityInput: document.getElementById('task-priority'),
     taskCategoryInput: document.getElementById('task-category'),
     taskDueDateInput: document.getElementById('task-due-date'),
+    addTaskBtn: document.getElementById('add-task-btn'),
 
     searchInput: document.getElementById('search-input'),
     clearSearchBtn: document.getElementById('clear-search-btn'),
@@ -53,6 +57,11 @@
     sortTasksSelect: document.getElementById('sort-tasks'),
     clearCompletedBtn: document.getElementById('clear-completed-btn'),
 
+    apiErrorBanner: document.getElementById('api-error-banner'),
+    apiErrorText: document.getElementById('api-error-text'),
+    retryLoadBtn: document.getElementById('retry-load-btn'),
+    loadingState: document.getElementById('loading-state'),
+
     taskList: document.getElementById('task-list'),
     emptyState: document.getElementById('empty-state'),
     emptyTitle: document.getElementById('empty-title'),
@@ -63,6 +72,7 @@
     editForm: document.getElementById('edit-task-form'),
     editCloseBtn: document.getElementById('edit-close-btn'),
     editCancelBtn: document.getElementById('edit-cancel-btn'),
+    editSaveBtn: document.getElementById('edit-save-btn'),
     editTaskId: document.getElementById('edit-task-id'),
     editTaskTitle: document.getElementById('edit-task-title'),
     editTaskPriority: document.getElementById('edit-task-priority'),
@@ -78,24 +88,47 @@
   };
 
   /* ========================================================================
-     Storage Helpers
+     Fetch API Helper
      ======================================================================== */
-  function loadTasks() {
+  async function apiRequest(url, options = {}) {
+    const config = {
+      headers: {
+        'Content-Type': 'application/json',
+        ...(options.headers || {}),
+      },
+      ...options,
+    };
+
+    let response;
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : [];
+      response = await fetch(url, config);
     } catch {
-      return [];
+      throw new Error('Unable to connect to the server. Please check your connection and try again.');
     }
+
+    let data = null;
+    try {
+      data = await response.json();
+    } catch {
+      data = null;
+    }
+
+    if (!response.ok) {
+      const message = data && data.error ? data.error : `Request failed (${response.status}).`;
+      throw new Error(message);
+    }
+
+    return data;
   }
 
-  function saveTasks() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.tasks));
-    } catch {
-      showToast('Could not save tasks to Local Storage.', 'danger');
+  function setButtonLoading(button, isLoading, loadingText, defaultHtml) {
+    if (!button) return;
+    button.disabled = isLoading;
+    if (isLoading) {
+      button.dataset.defaultHtml = button.innerHTML;
+      button.textContent = loadingText;
+    } else if (defaultHtml || button.dataset.defaultHtml) {
+      button.innerHTML = defaultHtml || button.dataset.defaultHtml;
     }
   }
 
@@ -203,7 +236,6 @@
       return;
     }
 
-    // Clear previous toast to keep the stack clean and focused
     els.toastRegion.innerHTML = '';
     if (activeToastTimer) {
       clearTimeout(activeToastTimer);
@@ -256,7 +288,6 @@
       }
     }
 
-    // Announce to screen readers
     els.toastAnnouncer.textContent = '';
     requestAnimationFrame(() => {
       els.toastAnnouncer.textContent = message;
@@ -338,31 +369,72 @@
   }
 
   /* ========================================================================
-     Task CRUD Operations
+     Task CRUD Operations (Fetch API -> Flask + SQLite)
      ======================================================================== */
-  function createTask({ title, priority, category, dueDate }) {
-    const newTask = {
-      id: typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `task-${Date.now()}-${Math.random().toString(16).slice(2)}`,
-      title: title.trim(),
-      priority,
-      category,
-      dueDate: dueDate || '',
-      completed: false,
-      createdAt: Date.now(),
-    };
-    state.tasks.unshift(newTask);
-    saveTasks();
+  async function fetchTasks() {
+    state.isLoading = true;
+    state.loadError = null;
     render();
-    showToast('Task added successfully.', 'success');
+
+    try {
+      const data = await apiRequest(API_BASE);
+      state.tasks = Array.isArray(data.tasks) ? data.tasks : [];
+    } catch (err) {
+      state.loadError = err.message || 'Failed to load tasks from the server.';
+    } finally {
+      state.isLoading = false;
+      render();
+    }
   }
 
-  function toggleTaskCompletion(id) {
+  async function createTask({ title, priority, category, dueDate }) {
+    setButtonLoading(els.addTaskBtn, true, 'Adding...');
+    try {
+      const data = await apiRequest(API_BASE, {
+        method: 'POST',
+        body: JSON.stringify({
+          title: title.trim(),
+          priority,
+          category,
+          dueDate: dueDate || '',
+        }),
+      });
+      state.tasks.unshift(data.task);
+      state.loadError = null;
+      els.taskForm.reset();
+      els.taskPriorityInput.value = 'medium';
+      els.taskCategoryInput.value = 'work';
+      els.taskTitleInput.classList.remove('user-invalid-fallback');
+      els.taskTitleInput.setAttribute('aria-invalid', 'false');
+      render();
+      showToast('Task added successfully.', 'success');
+    } catch (err) {
+      showToast(err.message || 'Could not add task.', 'danger');
+    } finally {
+      setButtonLoading(els.addTaskBtn, false);
+    }
+  }
+
+  async function toggleTaskCompletion(id, checkboxEl) {
     const task = state.tasks.find((t) => t.id === id);
     if (!task) return;
-    task.completed = !task.completed;
-    saveTasks();
-    render();
-    showToast(task.completed ? 'Task marked as completed.' : 'Task marked as active.', 'info');
+    const nextCompleted = !task.completed;
+    checkboxEl.disabled = true;
+
+    try {
+      const data = await apiRequest(`${API_BASE}/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        body: JSON.stringify({ completed: nextCompleted }),
+      });
+      const index = state.tasks.findIndex((t) => t.id === id);
+      if (index !== -1) state.tasks[index] = data.task;
+      render();
+      showToast(nextCompleted ? 'Task marked as completed.' : 'Task marked as active.', 'info');
+    } catch (err) {
+      checkboxEl.checked = task.completed;
+      checkboxEl.disabled = false;
+      showToast(err.message || 'Could not update task status.', 'danger');
+    }
   }
 
   function openEditModal(id) {
@@ -381,16 +453,28 @@
     els.editDialog.showModal();
   }
 
-  function updateTask(id, updates) {
-    const task = state.tasks.find((t) => t.id === id);
-    if (!task) return;
-    task.title = updates.title.trim();
-    task.priority = updates.priority;
-    task.category = updates.category;
-    task.dueDate = updates.dueDate || '';
-    saveTasks();
-    render();
-    showToast('Task updated.', 'success');
+  async function updateTask(id, updates) {
+    setButtonLoading(els.editSaveBtn, true, 'Saving...');
+    try {
+      const data = await apiRequest(`${API_BASE}/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          title: updates.title.trim(),
+          priority: updates.priority,
+          category: updates.category,
+          dueDate: updates.dueDate || '',
+        }),
+      });
+      const index = state.tasks.findIndex((t) => t.id === id);
+      if (index !== -1) state.tasks[index] = data.task;
+      els.editDialog.close();
+      render();
+      showToast('Task updated.', 'success');
+    } catch (err) {
+      showToast(err.message || 'Could not update task.', 'danger');
+    } finally {
+      setButtonLoading(els.editSaveBtn, false);
+    }
   }
 
   function openDeleteModal(id) {
@@ -401,20 +485,43 @@
     els.deleteDialog.showModal();
   }
 
-  function deleteTask(id) {
-    state.tasks = state.tasks.filter((t) => t.id !== id);
-    saveTasks();
-    render();
-    showToast('Task deleted.', 'danger');
+  async function deleteTask(id) {
+    try {
+      await apiRequest(`${API_BASE}/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      state.tasks = state.tasks.filter((t) => t.id !== id);
+      render();
+      showToast('Task deleted.', 'danger');
+    } catch (err) {
+      showToast(err.message || 'Could not delete task.', 'danger');
+    }
   }
 
-  function clearCompletedTasks() {
-    const completedCount = state.tasks.filter((t) => t.completed).length;
-    if (completedCount === 0) return;
-    state.tasks = state.tasks.filter((t) => !t.completed);
-    saveTasks();
-    render();
-    showToast(`Cleared ${completedCount} completed ${completedCount === 1 ? 'task' : 'tasks'}.`, 'info');
+  async function clearCompletedTasks() {
+    const completedTasks = state.tasks.filter((t) => t.completed);
+    if (completedTasks.length === 0) return;
+
+    setButtonLoading(els.clearCompletedBtn, true, 'Clearing...');
+    try {
+      await Promise.all(
+        completedTasks.map((t) =>
+          apiRequest(`${API_BASE}/${encodeURIComponent(t.id)}`, { method: 'DELETE' })
+        )
+      );
+      const removedIds = new Set(completedTasks.map((t) => t.id));
+      state.tasks = state.tasks.filter((t) => !removedIds.has(t.id));
+      render();
+      showToast(
+        `Cleared ${completedTasks.length} completed ${completedTasks.length === 1 ? 'task' : 'tasks'}.`,
+        'info'
+      );
+    } catch (err) {
+      showToast(err.message || 'Could not clear completed tasks.', 'danger');
+      await fetchTasks();
+    } finally {
+      setButtonLoading(els.clearCompletedBtn, false);
+    }
   }
 
   /* ========================================================================
@@ -494,7 +601,7 @@
     checkbox.className = 'task-checkbox';
     checkbox.checked = task.completed;
     checkbox.setAttribute('aria-label', `Mark "${task.title}" as ${task.completed ? 'pending' : 'completed'}`);
-    checkbox.addEventListener('change', () => toggleTaskCompletion(task.id));
+    checkbox.addEventListener('change', () => toggleTaskCompletion(task.id, checkbox));
 
     const content = document.createElement('div');
     content.className = 'task-content';
@@ -564,10 +671,30 @@
   }
 
   function renderTaskList() {
+    els.loadingState.hidden = !state.isLoading;
+
+    if (state.loadError) {
+      els.apiErrorText.textContent = state.loadError;
+      els.apiErrorBanner.hidden = false;
+    } else {
+      els.apiErrorBanner.hidden = true;
+    }
+
+    if (state.isLoading) {
+      els.taskList.innerHTML = '';
+      els.emptyState.hidden = true;
+      return;
+    }
+
     const visibleTasks = getFilteredTasks();
     els.taskList.innerHTML = '';
 
     if (visibleTasks.length === 0) {
+      if (state.loadError) {
+        els.emptyState.hidden = true;
+        return;
+      }
+
       els.emptyState.hidden = false;
       const hasFilters =
         state.tasks.length > 0 &&
@@ -606,14 +733,12 @@
      Event Listeners & Initialization
      ======================================================================== */
   function bindEvents() {
-    // Theme toggle
     els.themeToggle.addEventListener('click', toggleTheme);
+    els.retryLoadBtn.addEventListener('click', fetchTasks);
 
-    // Form validation fallbacks
     setupValidationFallback(els.taskForm);
     setupValidationFallback(els.editForm);
 
-    // Add task form submission
     els.taskForm.addEventListener('submit', (e) => {
       e.preventDefault();
       const isValid = validateTitleInput(els.taskTitleInput);
@@ -629,15 +754,8 @@
         category: els.taskCategoryInput.value,
         dueDate: els.taskDueDateInput.value,
       });
-
-      els.taskForm.reset();
-      els.taskPriorityInput.value = 'medium';
-      els.taskCategoryInput.value = 'work';
-      els.taskTitleInput.classList.remove('user-invalid-fallback');
-      els.taskTitleInput.setAttribute('aria-invalid', 'false');
     });
 
-    // Search input
     els.searchInput.addEventListener('input', () => {
       state.searchQuery = els.searchInput.value;
       els.clearSearchBtn.hidden = state.searchQuery.length === 0;
@@ -652,7 +770,6 @@
       renderTaskList();
     });
 
-    // Filter tabs
     els.filterTabs.forEach((tab) => {
       tab.addEventListener('click', () => {
         state.filterStatus = tab.dataset.filter;
@@ -665,7 +782,6 @@
       });
     });
 
-    // Category & Sort selects
     els.filterCategorySelect.addEventListener('change', () => {
       state.filterCategory = els.filterCategorySelect.value;
       renderTaskList();
@@ -676,7 +792,6 @@
       renderTaskList();
     });
 
-    // Reset filters
     els.resetFiltersBtn.addEventListener('click', () => {
       state.searchQuery = '';
       state.filterStatus = 'all';
@@ -692,10 +807,8 @@
       renderTaskList();
     });
 
-    // Clear completed
     els.clearCompletedBtn.addEventListener('click', clearCompletedTasks);
 
-    // Edit dialog events
     els.editCloseBtn.addEventListener('click', () => els.editDialog.close());
     els.editCancelBtn.addEventListener('click', () => els.editDialog.close());
     els.editDialog.addEventListener('close', () => {
@@ -712,7 +825,6 @@
       }
 
       const id = els.editTaskId.value;
-      els.editDialog.close();
       updateTask(id, {
         title: els.editTaskTitle.value,
         priority: els.editTaskPriority.value,
@@ -721,7 +833,6 @@
       });
     });
 
-    // Delete confirmation dialog events
     els.deleteCloseBtn.addEventListener('click', () => els.deleteDialog.close());
     els.deleteDialog.addEventListener('close', () => {
       const choice = els.deleteDialog.returnValue;
@@ -733,22 +844,13 @@
         deleteTask(targetId);
       }
     });
-
-    // Sync tasks if updated in another browser tab
-    window.addEventListener('storage', (event) => {
-      if (event.key === STORAGE_KEY) {
-        state.tasks = loadTasks();
-        render();
-      }
-    });
   }
 
   function init() {
-    state.tasks = loadTasks();
     initThemeSync();
     setupDialogLightDismissFallback();
     bindEvents();
-    render();
+    fetchTasks();
   }
 
   init();

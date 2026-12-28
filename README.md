@@ -1,42 +1,48 @@
-# TaskFlow — Smart To-Do List Application
+# TaskFlow — Full-Stack Smart To-Do List Application
 
-TaskFlow is a modern, responsive task management dashboard built with **HTML5**, **CSS3**, and **Vanilla JavaScript**, featuring **Local Storage** persistence, priority levels, categories, due dates, real-time search and filtering, dark/light mode, and accessible modal dialogs.
+TaskFlow is a modern, responsive full-stack task management dashboard built with **HTML5**, **CSS3**, and **Vanilla JavaScript** on the frontend, powered by a **Python Flask** REST API and **SQLite** database on the backend.
 
 ---
 
 ## Project Overview
 
-TaskFlow is designed as a clean, distraction-free productivity tool that runs entirely in the browser with zero external dependencies or backend requirements. Every task, completion state, and theme preference is automatically saved to the browser's `localStorage` and restored across page reloads.
+TaskFlow combines a clean, accessible productivity UI with persistent server-side storage. The frontend communicates with the Flask REST API using the browser's `fetch()` API, displaying loading states during network requests and user-friendly error handling if the server is unavailable.
 
 ---
 
 ## Features
 
-### Core Task Management
-- **Add Tasks**: Create tasks with a title, priority (`High`, `Medium`, `Low`), category (`Work`, `Personal`, `Study`, `Health`, `Finance`, `General`), and optional due date.
-- **Form Validation**: Prevents empty or whitespace-only task submissions with accessible inline error feedback.
-- **Edit Tasks**: Update any existing task's title, priority, category, or due date via a modal dialog.
-- **Delete with Confirmation**: Safeguards against accidental deletion using a confirmation modal before removing a task.
-- **Toggle Completion**: Mark tasks as completed or pending with instant dashboard and progress updates.
-- **Local Storage Persistence**: Automatically persists tasks (`taskflow.tasks.v1`) and theme preference (`color-scheme`), restoring them after browser refresh and syncing across tabs.
+### Full-Stack & Backend Features
+- **Flask REST API**: Clean JSON endpoints (`GET`, `POST`, `PUT`, `DELETE`) for task management.
+- **SQLite Persistence**: Stores tasks reliably in a local `taskflow.db` SQLite database using parameterized queries.
+- **Server-Side Validation & Error Handling**: Validates required fields, title length, allowed priority/category values, and `YYYY-MM-DD` due dates, returning structured `400` / `404` / `500` JSON responses.
+- **Loading & Error UI States**: Displays a loading spinner while fetching tasks, disables action buttons during in-flight requests, and surfaces a retry banner or toast notification on errors.
 
-### Dashboard & Productivity Tools
-- **Live Analytics Cards**: Displays Total, Pending, Completed, and High Priority task counts.
-- **Completion Progress Bar**: Visualizes overall completion percentage (`0%–100%`).
-- **Real-Time Search**: Filter tasks instantaneously by title or category using the `<search>` bar.
-- **Status & Category Filters**: Switch between **All**, **Active**, and **Completed** tabs, filter by category, and sort by newest, priority, or due date.
-- **Due Date Awareness**: Highlights tasks that are **Due Today** or **Overdue**.
-- **Dark & Light Mode**: Automatically respects the OS color scheme and provides a persistent theme toggle in the header without flash of unstyled content (FOUC).
-- **Empty-State Design**: Contextual empty states when no tasks exist or when search/filter criteria return no matches.
-- **Toast Notifications**: Non-intrusive notifications for task creation, updates, completion, deletion, and theme changes.
+### Frontend & Productivity Features
+- **Add, Edit & Delete Tasks**: Create tasks with priority (`High`, `Medium`, `Low`), category (`Work`, `Personal`, `Study`, `Health`, `Finance`, `General`), and optional due date; edit via modal dialog; delete with confirmation.
+- **Live Dashboard & Progress Bar**: Real-time counts for Total, Pending, Completed, and High Priority tasks, plus a completion percentage bar.
+- **Search, Filter & Sort**: Live search by title/category, status tabs (`All`, `Active`, `Completed`), category filter, and sorting by newest, priority, or due date.
+- **Due Date Awareness**: Highlights **Due Today** and **Overdue** pending tasks.
+- **Dark & Light Mode**: Respects OS preference and persists manual theme overrides in `localStorage` without flash of unstyled content (FOUC).
 
 ---
 
 ## Technologies Used
 
-- **HTML5**: Semantic landmarks (`<header>`, `<main>`, `<section>`, `<search>`, `<footer>`), native `<dialog>` modals, and `popover="manual"` toast notifications.
-- **CSS3**: CSS custom properties, `light-dark()` color theming, CSS Grid & Flexbox, responsive media queries (desktop, tablet, mobile), and `prefers-reduced-motion` support.
-- **Vanilla JavaScript (ES6+)**: Modular IIFE architecture, DOM manipulation with `DocumentFragment`, `Intl.DateTimeFormat`, `crypto.randomUUID()`, and `localStorage` API.
+- **Frontend**: HTML5 (semantic landmarks, `<dialog>`, `popover="manual"`), CSS3 (`light-dark()`, Grid, Flexbox, responsive media queries), Vanilla JavaScript (ES6+ `fetch`, `Intl.DateTimeFormat`).
+- **Backend**: Python 3.12+, Flask 3.x, SQLite (`sqlite3` standard library).
+- **Testing**: Python `unittest` (`test_api.py`) + browser end-to-end verification.
+
+---
+
+## API Endpoints
+
+| Method | Endpoint | Description | Status Codes |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/tasks` | Retrieve all tasks ordered by newest first | `200` |
+| `POST` | `/api/tasks` | Create a new task (validates title, priority, category, dueDate) | `201`, `400` |
+| `PUT` | `/api/tasks/:id` | Update task fields or toggle `completed` status | `200`, `400`, `404` |
+| `DELETE` | `/api/tasks/:id` | Delete a task by ID | `200`, `404` |
 
 ---
 
@@ -44,48 +50,53 @@ TaskFlow is designed as a clean, distraction-free productivity tool that runs en
 
 ```text
 TaskFlow/
-├── index.html      # Semantic HTML5 structure and modal dialogs
-├── style.css       # Responsive styling, light/dark theme tokens, animations
-├── script.js       # State management, CRUD logic, validation, Local Storage
-└── README.md       # Project documentation
+├── app.py              # Flask REST API, SQLite setup, and static frontend serving
+├── test_api.py         # Automated API unit/integration tests
+├── requirements.txt    # Python dependencies (Flask)
+├── index.html          # Semantic HTML5 structure, modals, loading & error states
+├── style.css           # Responsive styling, light/dark theme tokens, animations
+├── script.js           # Fetch API client, state management, validation, UI rendering
+└── README.md           # Project documentation
 ```
 
 ---
 
 ## Setup & Running Locally
 
-No build tools, package managers, or backend servers are required.
+### Prerequisites
+- Python 3.10 or higher
 
-1. **Clone or download** the repository:
+### Installation & Startup
+
+1. **Clone or open the project directory**:
    ```bash
-   git clone <repository-url>
    cd TaskFlow
    ```
-2. **Run locally**:
-   - **Option A**: Open `index.html` directly in Google Chrome or any modern browser.
-   - **Option B**: Serve with a local static server (recommended):
-     ```bash
-     # Using Python
-     python -m http.server 8080
+
+2. **Create and activate a virtual environment**:
+   - **Windows (PowerShell)**:
+     ```powershell
+     python -m venv .venv
+     .\.venv\Scripts\Activate.ps1
      ```
-     Then open `http://localhost:8080` in your browser.
+   - **macOS / Linux**:
+     ```bash
+     python3 -m venv .venv
+     source .venv/bin/activate
+     ```
 
----
+3. **Install dependencies**:
+   ```bash
+   pip install -r requirements.txt
+   ```
 
-## Screenshots
+4. **Run the Flask server**:
+   ```bash
+   python app.py
+   ```
+   Open **http://127.0.0.1:5000** in Google Chrome. The SQLite database (`taskflow.db`) is created automatically on first run.
 
-> Add screenshots of your running application in the `screenshots/` directory and update the paths below if needed.
-
-| Desktop (Light Mode) | Desktop (Dark Mode) |
-| :---: | :---: |
-| ![TaskFlow Light Mode](screenshots/desktop-light.png) | ![TaskFlow Dark Mode](screenshots/desktop-dark.png) |
-
-| Mobile Responsive View | Edit & Confirmation Modals |
-| :---: | :---: |
-| ![TaskFlow Mobile View](screenshots/mobile-view.png) | ![TaskFlow Modal](screenshots/edit-modal.png) |
-
----
-
-## Browser Compatibility
-
-Tested in modern Chromium-based browsers (Google Chrome, Microsoft Edge) as well as Firefox and Safari, with progressive enhancement fallbacks for `<dialog closedby="any">` and `:user-invalid`.
+### Running API Tests
+```bash
+python -m unittest test_api.py -v
+```

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TaskFlow — Smart To-Do List Application</title>
-  <meta name="description" content="TaskFlow is a modern, responsive smart to-do list and task management dashboard with priority levels, categories, due dates, dark mode, and Local Storage persistence.">
+  <meta name="description" content="TaskFlow is a modern, responsive full-stack smart to-do list and task management dashboard powered by Python Flask, SQLite, and Vanilla JavaScript.">
   <!-- Declare support for both light and dark themes and prevent FOUC -->
   <meta name="color-scheme" content="light dark">
   <script>
@@ -276,6 +276,18 @@
           </search>
         </div>
 
+        <!-- API Error Banner -->
+        <div id="api-error-banner" class="error-banner" role="alert" hidden>
+          <span id="api-error-text">Unable to reach the TaskFlow server. Please check that the Flask backend is running.</span>
+          <button type="button" id="retry-load-btn" class="btn btn-secondary btn-sm">Retry</button>
+        </div>
+
+        <!-- Loading State -->
+        <div id="loading-state" class="loading-state" role="status" aria-live="polite" hidden>
+          <span class="spinner" aria-hidden="true"></span>
+          <span>Loading your tasks...</span>
+        </div>
+
         <!-- Task List -->
         <ul id="task-list" class="task-list" aria-live="polite"></ul>
 
@@ -299,7 +311,7 @@
     </main>
 
     <footer class="app-footer">
-      <p>TaskFlow &mdash; Built with HTML5, CSS3 &amp; Vanilla JavaScript. All data is saved locally in your browser.</p>
+      <p>TaskFlow &mdash; Full-Stack Task Manager built with HTML5, CSS3, Vanilla JavaScript, Python Flask &amp; SQLite.</p>
     </footer>
   </div>
 
@@ -365,7 +377,7 @@
 
       <div class="modal-actions">
         <button type="button" id="edit-cancel-btn" class="btn btn-secondary">Cancel</button>
-        <button type="submit" class="btn btn-primary">Save Changes</button>
+        <button type="submit" id="edit-save-btn" class="btn btn-primary">Save Changes</button>
       </div>
     </form>
   </dialog>
