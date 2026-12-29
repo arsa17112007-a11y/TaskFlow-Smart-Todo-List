@@ -1,11 +1,12 @@
 """TaskFlow — Flask REST API & SQLite Backend.
 
-Serves the TaskFlow frontend and provides RESTful CRUD endpoints
-backed by a local SQLite database.
+Serves the TaskFlow SaaS dashboard frontend and provides RESTful CRUD
+and analytics endpoints backed by a local SQLite database.
 """
 
 from __future__ import annotations
 
+import datetime
 import os
 import re
 import sqlite3
@@ -21,6 +22,8 @@ DEFAULT_DB_PATH = BASE_DIR / "taskflow.db"
 
 ALLOWED_PRIORITIES = {"high", "medium", "low"}
 ALLOWED_CATEGORIES = {"work", "personal", "study", "health", "finance", "general"}
+CATEGORY_ORDER = ("work", "personal", "study", "health", "finance", "general")
+PRIORITY_ORDER = ("high", "medium", "low")
 DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 MAX_TITLE_LENGTH = 120
 
@@ -55,10 +58,15 @@ def create_app(db_path: str | Path | None = None) -> Flask:
                     category TEXT NOT NULL DEFAULT 'work',
                     due_date TEXT NOT NULL DEFAULT '',
                     completed INTEGER NOT NULL DEFAULT 0,
-                    created_at INTEGER NOT NULL
+                    created_at INTEGER NOT NULL,
+                    completed_at INTEGER DEFAULT NULL
                 )
                 """
             )
+            # Safe migration for existing databases created before completed_at existed
+            cols = {row[1] for row in conn.execute("PRAGMA table_info(tasks)").fetchall()}
+            if "completed_at" not in cols:
+                conn.execute("ALTER TABLE tasks ADD COLUMN completed_at INTEGER DEFAULT NULL")
             conn.commit()
         finally:
             conn.close()
@@ -74,6 +82,7 @@ def create_app(db_path: str | Path | None = None) -> Flask:
             "dueDate": row["due_date"],
             "completed": bool(row["completed"]),
             "createdAt": row["created_at"],
+            "completedAt": row["completed_at"],
         }
 
     def validate_task_payload(payload: Any, *, partial: bool = False) -> tuple[dict[str, Any] | None, str | None]:
@@ -141,7 +150,7 @@ def create_app(db_path: str | Path | None = None) -> Flask:
     def list_tasks() -> Any:
         db = get_db()
         rows = db.execute(
-            "SELECT id, title, priority, category, due_date, completed, created_at "
+            "SELECT id, title, priority, category, due_date, completed, created_at, completed_at "
             "FROM tasks ORDER BY created_at DESC"
         ).fetchall()
         return jsonify({"tasks": [row_to_task(row) for row in rows]}), 200
@@ -155,12 +164,13 @@ def create_app(db_path: str | Path | None = None) -> Flask:
 
         task_id = str(uuid.uuid4())
         created_at = int(time.time() * 1000)
+        completed_at = created_at if cleaned["completed"] == 1 else None
 
         db = get_db()
         db.execute(
             """
-            INSERT INTO tasks (id, title, priority, category, due_date, completed, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO tasks (id, title, priority, category, due_date, completed, created_at, completed_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 task_id,
@@ -170,12 +180,14 @@ def create_app(db_path: str | Path | None = None) -> Flask:
                 cleaned["due_date"],
                 cleaned["completed"],
                 created_at,
+                completed_at,
             ),
         )
         db.commit()
 
         row = db.execute(
-            "SELECT id, title, priority, category, due_date, completed, created_at FROM tasks WHERE id = ?",
+            "SELECT id, title, priority, category, due_date, completed, created_at, completed_at "
+            "FROM tasks WHERE id = ?",
             (task_id,),
         ).fetchone()
         return jsonify({"task": row_to_task(row)}), 201
@@ -184,7 +196,8 @@ def create_app(db_path: str | Path | None = None) -> Flask:
     def update_task(task_id: str) -> Any:
         db = get_db()
         existing = db.execute(
-            "SELECT id, title, priority, category, due_date, completed, created_at FROM tasks WHERE id = ?",
+            "SELECT id, title, priority, category, due_date, completed, created_at, completed_at "
+            "FROM tasks WHERE id = ?",
             (task_id,),
         ).fetchone()
         if existing is None:
@@ -195,13 +208,20 @@ def create_app(db_path: str | Path | None = None) -> Flask:
         if error or cleaned is None:
             return jsonify({"error": error or "Invalid request payload."}), 400
 
+        if "completed" in cleaned:
+            if cleaned["completed"] == 1 and existing["completed"] == 0:
+                cleaned["completed_at"] = int(time.time() * 1000)
+            elif cleaned["completed"] == 0:
+                cleaned["completed_at"] = None
+
         assignments = ", ".join(f"{col} = ?" for col in cleaned)
         values = list(cleaned.values()) + [task_id]
         db.execute(f"UPDATE tasks SET {assignments} WHERE id = ?", values)
         db.commit()
 
         updated = db.execute(
-            "SELECT id, title, priority, category, due_date, completed, created_at FROM tasks WHERE id = ?",
+            "SELECT id, title, priority, category, due_date, completed, created_at, completed_at "
+            "FROM tasks WHERE id = ?",
             (task_id,),
         ).fetchone()
         return jsonify({"task": row_to_task(updated)}), 200
@@ -214,6 +234,76 @@ def create_app(db_path: str | Path | None = None) -> Flask:
         if cursor.rowcount == 0:
             return jsonify({"error": "Task not found."}), 404
         return jsonify({"deleted": True, "id": task_id}), 200
+
+    @app.get("/api/analytics")
+    def get_analytics() -> Any:
+        db = get_db()
+        rows = db.execute(
+            "SELECT priority, category, due_date, completed, completed_at FROM tasks"
+        ).fetchall()
+
+        today = datetime.date.today()
+        today_iso = today.isoformat()
+
+        total = len(rows)
+        completed_count = 0
+        pending_count = 0
+        overdue_count = 0
+        high_priority_count = 0
+
+        by_priority = {p: 0 for p in PRIORITY_ORDER}
+        by_category = {c: 0 for c in CATEGORY_ORDER}
+
+        # Build last 7 days buckets (oldest -> today)
+        day_dates = [today - datetime.timedelta(days=offset) for offset in range(6, -1, -1)]
+        weekly_counts_map = {d.isoformat(): 0 for d in day_dates}
+
+        for row in rows:
+            is_completed = bool(row["completed"])
+            if is_completed:
+                completed_count += 1
+                comp_ts = row["completed_at"]
+                if comp_ts is not None:
+                    comp_date = datetime.date.fromtimestamp(comp_ts / 1000).isoformat()
+                    if comp_date in weekly_counts_map:
+                        weekly_counts_map[comp_date] += 1
+            else:
+                pending_count += 1
+                due_date = row["due_date"] or ""
+                if due_date and due_date < today_iso:
+                    overdue_count += 1
+                if row["priority"] == "high":
+                    high_priority_count += 1
+
+            if row["priority"] in by_priority:
+                by_priority[row["priority"]] += 1
+            if row["category"] in by_category:
+                by_category[row["category"]] += 1
+
+        completion_pct = round((completed_count / total) * 100) if total > 0 else 0
+
+        return jsonify(
+            {
+                "summary": {
+                    "total": total,
+                    "completed": completed_count,
+                    "pending": pending_count,
+                    "overdue": overdue_count,
+                    "highPriority": high_priority_count,
+                    "completionPercentage": completion_pct,
+                },
+                "statusBreakdown": {
+                    "completed": completed_count,
+                    "pending": pending_count,
+                },
+                "weeklyCompletion": {
+                    "labels": [d.strftime("%a %d") for d in day_dates],
+                    "counts": [weekly_counts_map[d.isoformat()] for d in day_dates],
+                },
+                "byPriority": by_priority,
+                "byCategory": by_category,
+            }
+        ), 200
 
     # ------------------------------------------------------------------
     # Error Handlers

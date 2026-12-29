@@ -83,6 +83,34 @@ class TaskFlowApiTestCase(unittest.TestCase):
         del_res = self.client.delete("/api/tasks/non-existent-id")
         self.assertEqual(del_res.status_code, 404)
 
+    def test_analytics_endpoint_reflects_real_data(self) -> None:
+        # Create one overdue task, one completed task, and one pending task
+        self.client.post(
+            "/api/tasks",
+            json={"title": "Overdue task", "priority": "high", "category": "work", "dueDate": "2020-01-01"},
+        )
+        t2 = self.client.post(
+            "/api/tasks",
+            json={"title": "Done today", "priority": "low", "category": "study"},
+        ).get_json()["task"]
+        self.client.put(f"/api/tasks/{t2['id']}", json={"completed": True})
+
+        res = self.client.get("/api/analytics")
+        self.assertEqual(res.status_code, 200)
+        data = res.get_json()
+
+        self.assertEqual(data["summary"]["total"], 2)
+        self.assertEqual(data["summary"]["completed"], 1)
+        self.assertEqual(data["summary"]["pending"], 1)
+        self.assertEqual(data["summary"]["overdue"], 1)
+        self.assertEqual(data["summary"]["completionPercentage"], 50)
+        self.assertEqual(data["byPriority"]["high"], 1)
+        self.assertEqual(data["byPriority"]["low"], 1)
+        self.assertEqual(data["byCategory"]["work"], 1)
+        self.assertEqual(data["byCategory"]["study"], 1)
+        self.assertEqual(len(data["weeklyCompletion"]["labels"]), 7)
+        self.assertEqual(data["weeklyCompletion"]["counts"][-1], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>TaskFlow — Smart To-Do List Application</title>
-  <meta name="description" content="TaskFlow is a modern, responsive full-stack smart to-do list and task management dashboard powered by Python Flask, SQLite, and Vanilla JavaScript.">
+  <title>TaskFlow — Smart Productivity Dashboard</title>
+  <meta name="description" content="TaskFlow is a modern full-stack SaaS task management dashboard powered by Python Flask, SQLite, Chart.js, and Vanilla JavaScript.">
   <!-- Declare support for both light and dark themes and prevent FOUC -->
   <meta name="color-scheme" content="light dark">
   <script>
@@ -18,301 +18,572 @@
     }
   </script>
   <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
 </head>
 <body>
-  <div class="app-shell">
-    <!-- Header -->
-    <header class="app-header">
-      <div class="brand">
-        <div class="brand-logo" aria-hidden="true">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M9 11l3 3L22 4"></path>
-            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
-          </svg>
-        </div>
-        <div>
-          <h1 class="brand-title">TaskFlow</h1>
-          <p class="brand-subtitle">Smart Task &amp; Productivity Dashboard</p>
-        </div>
-      </div>
+  <div class="dashboard-shell" id="dashboard-shell">
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
 
-      <div class="header-actions">
-        <button type="button" id="theme-toggle" class="icon-button theme-toggle" aria-label="Toggle color theme">
-          <span class="theme-icon theme-icon-sun" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="4"></circle>
-              <path d="M12 2v2"></path>
-              <path d="M12 20v2"></path>
-              <path d="m4.93 4.93 1.41 1.41"></path>
-              <path d="m17.66 17.66 1.41 1.41"></path>
-              <path d="M2 12h2"></path>
-              <path d="M20 12h2"></path>
-              <path d="m6.34 17.66-1.41 1.41"></path>
-              <path d="m19.07 4.93-1.41 1.41"></path>
+    <!-- Collapsible Sidebar Navigation -->
+    <aside id="sidebar" class="sidebar" aria-label="Primary navigation">
+      <div class="sidebar-header">
+        <a href="#dashboard" class="brand" data-nav="dashboard">
+          <div class="brand-logo" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 11l3 3L22 4"></path>
+              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
             </svg>
-          </span>
-          <span class="theme-icon theme-icon-moon" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
-            </svg>
-          </span>
-          <span class="theme-label" id="theme-toggle-label">Dark mode</span>
+          </div>
+          <div class="brand-text">
+            <span class="brand-title">TaskFlow</span>
+            <span class="brand-tag">Workspace</span>
+          </div>
+        </a>
+
+        <button type="button" id="sidebar-collapse-btn" class="sidebar-collapse-btn" aria-label="Collapse sidebar" aria-expanded="true" title="Toggle sidebar">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect width="18" height="18" x="3" y="3" rx="2"></rect>
+            <path d="M9 3v18"></path>
+          </svg>
         </button>
       </div>
-    </header>
 
-    <main class="main-content">
-      <!-- Dashboard Stats & Progress -->
-      <section class="dashboard-section" aria-labelledby="dashboard-heading">
-        <h2 id="dashboard-heading" class="visually-hidden">Task Overview</h2>
-
-        <div class="stats-grid">
-          <article class="stat-card">
-            <div class="stat-icon stat-icon-total" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect width="8" height="4" x="8" y="2" rx="1" ry="1"></rect>
-                <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
-                <path d="M12 11h4"></path>
-                <path d="M12 16h4"></path>
-                <path d="M8 11h.01"></path>
-                <path d="M8 16h.01"></path>
+      <nav class="sidebar-nav">
+        <ul class="nav-list">
+          <li>
+            <button type="button" class="nav-item is-active" data-view="dashboard" aria-current="page">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="7" height="9" x="3" y="3" rx="1"></rect>
+                <rect width="7" height="5" x="14" y="3" rx="1"></rect>
+                <rect width="7" height="9" x="14" y="12" rx="1"></rect>
+                <rect width="7" height="5" x="3" y="16" rx="1"></rect>
               </svg>
-            </div>
-            <div class="stat-info">
-              <span class="stat-label">Total Tasks</span>
-              <strong class="stat-value" id="stat-total">0</strong>
-            </div>
-          </article>
-
-          <article class="stat-card">
-            <div class="stat-icon stat-icon-pending" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="10"></circle>
-                <polyline points="12 6 12 12 16 14"></polyline>
+              <span class="nav-label">Dashboard</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="nav-item" data-view="all-tasks">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="8" y1="6" x2="21" y2="6"></line>
+                <line x1="8" y1="12" x2="21" y2="12"></line>
+                <line x1="8" y1="18" x2="21" y2="18"></line>
+                <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                <line x1="3" y1="18" x2="3.01" y2="18"></line>
               </svg>
-            </div>
-            <div class="stat-info">
-              <span class="stat-label">Pending</span>
-              <strong class="stat-value" id="stat-pending">0</strong>
-            </div>
-          </article>
-
-          <article class="stat-card">
-            <div class="stat-icon stat-icon-completed" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <span class="nav-label">All Tasks</span>
+              <span class="nav-badge" id="nav-badge-all">0</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="nav-item" data-view="my-day">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4"></circle>
+                <path d="M12 2v2"></path>
+                <path d="M12 20v2"></path>
+                <path d="m4.93 4.93 1.41 1.41"></path>
+                <path d="m17.66 17.66 1.41 1.41"></path>
+                <path d="M2 12h2"></path>
+                <path d="M20 12h2"></path>
+                <path d="m6.34 17.66-1.41 1.41"></path>
+                <path d="m19.07 4.93-1.41 1.41"></path>
+              </svg>
+              <span class="nav-label">My Day</span>
+              <span class="nav-badge" id="nav-badge-today">0</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="nav-item" data-view="upcoming">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="18" height="18" x="3" y="4" rx="2" ry="2"></rect>
+                <line x1="16" y1="2" x2="16" y2="6"></line>
+                <line x1="8" y1="2" x2="8" y2="6"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+              </svg>
+              <span class="nav-label">Upcoming Tasks</span>
+              <span class="nav-badge" id="nav-badge-upcoming">0</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="nav-item" data-view="completed">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
                 <polyline points="22 4 12 14.01 9 11.01"></polyline>
               </svg>
-            </div>
-            <div class="stat-info">
-              <span class="stat-label">Completed</span>
-              <strong class="stat-value" id="stat-completed">0</strong>
-            </div>
-          </article>
-
-          <article class="stat-card">
-            <div class="stat-icon stat-icon-high" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
-                <line x1="12" y1="9" x2="12" y2="13"></line>
-                <line x1="12" y1="17" x2="12.01" y2="17"></line>
-              </svg>
-            </div>
-            <div class="stat-info">
-              <span class="stat-label">High Priority</span>
-              <strong class="stat-value" id="stat-high">0</strong>
-            </div>
-          </article>
-        </div>
-
-        <!-- Progress Bar Card -->
-        <div class="progress-card">
-          <div class="progress-header">
-            <div>
-              <span class="progress-title">Completion Progress</span>
-              <span class="progress-summary" id="progress-summary">0 of 0 tasks completed</span>
-            </div>
-            <span class="progress-percent" id="progress-percent">0%</span>
-          </div>
-          <div class="progress-track" role="progressbar" aria-label="Task completion progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-bar-track">
-            <div class="progress-fill" id="progress-fill"></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Add New Task Form -->
-      <section class="composer-card" aria-labelledby="composer-heading">
-        <h2 id="composer-heading" class="section-heading">Add New Task</h2>
-        <form id="task-form" class="task-form" novalidate>
-          <div class="form-row-main">
-            <div class="field field-title">
-              <label for="task-title">
-                Task Title <span class="required-mark" aria-hidden="true">*</span>
-              </label>
-              <input
-                type="text"
-                id="task-title"
-                name="title"
-                placeholder="e.g., Prepare internship project presentation"
-                maxlength="120"
-                required
-                autocomplete="off"
-                data-error="task-title-error"
-              >
-              <div id="task-title-error" class="error-msg" role="alert">
-                <span aria-hidden="true">!</span> Please enter a task title (cannot be empty or spaces only).
-              </div>
-            </div>
-          </div>
-
-          <div class="form-row-meta">
-            <div class="field">
-              <label for="task-priority">Priority</label>
-              <select id="task-priority" name="priority">
-                <option value="medium" selected>Medium</option>
-                <option value="high">High</option>
-                <option value="low">Low</option>
-              </select>
-            </div>
-
-            <div class="field">
-              <label for="task-category">Category</label>
-              <select id="task-category" name="category">
-                <option value="work" selected>Work</option>
-                <option value="personal">Personal</option>
-                <option value="study">Study</option>
-                <option value="health">Health</option>
-                <option value="finance">Finance</option>
-                <option value="general">General</option>
-              </select>
-            </div>
-
-            <div class="field">
-              <label for="task-due-date">Due Date</label>
-              <input type="date" id="task-due-date" name="dueDate">
-            </div>
-
-            <div class="field field-submit">
-              <button type="submit" class="btn btn-primary" id="add-task-btn">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <line x1="12" y1="5" x2="12" y2="19"></line>
-                  <line x1="5" y1="12" x2="19" y2="12"></line>
-                </svg>
-                <span>Add Task</span>
-              </button>
-            </div>
-          </div>
-        </form>
-      </section>
-
-      <!-- Search, Filters & Task List -->
-      <section class="tasks-section" aria-labelledby="tasks-heading">
-        <div class="tasks-toolbar">
-          <div class="tasks-toolbar-top">
-            <h2 id="tasks-heading" class="section-heading">Your Tasks</h2>
-            <button type="button" id="clear-completed-btn" class="btn btn-ghost btn-sm" hidden>
-              Clear Completed
+              <span class="nav-label">Completed Tasks</span>
+              <span class="nav-badge" id="nav-badge-completed">0</span>
             </button>
-          </div>
-
-          <search class="search-controls">
-            <div class="search-input-wrap">
-              <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="11" cy="11" r="8"></circle>
-                <path d="m21 21-4.3-4.3"></path>
+          </li>
+          <li>
+            <button type="button" class="nav-item" data-view="categories">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+                <line x1="7" y1="7" x2="7.01" y2="7"></line>
               </svg>
-              <label for="search-input" class="visually-hidden">Search tasks</label>
-              <input
-                type="search"
-                id="search-input"
-                name="q"
-                placeholder="Search tasks by title or category..."
-                autocomplete="off"
-                autocorrect="off"
-                autocapitalize="none"
-                spellcheck="false"
-              >
-              <button type="button" id="clear-search-btn" class="clear-search-btn" aria-label="Clear search" hidden>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <line x1="18" y1="6" x2="6" y2="18"></line>
-                  <line x1="6" y1="6" x2="18" y2="18"></line>
-                </svg>
-              </button>
-            </div>
+              <span class="nav-label">Categories</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="nav-item" data-view="settings">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              <span class="nav-label">Settings</span>
+            </button>
+          </li>
+        </ul>
+      </nav>
 
-            <div class="filter-controls">
-              <div class="filter-tabs" role="group" aria-label="Filter tasks by status">
-                <button type="button" class="filter-tab is-active" data-filter="all" aria-pressed="true">
-                  All <span class="tab-count" id="count-all">0</span>
-                </button>
-                <button type="button" class="filter-tab" data-filter="active" aria-pressed="false">
-                  Active <span class="tab-count" id="count-active">0</span>
-                </button>
-                <button type="button" class="filter-tab" data-filter="completed" aria-pressed="false">
-                  Completed <span class="tab-count" id="count-completed">0</span>
-                </button>
-              </div>
+      <div class="sidebar-footer">
+        <div class="sidebar-status">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span class="nav-label">SQLite Connected</span>
+        </div>
+      </div>
+    </aside>
 
-              <div class="select-filters">
-                <label for="filter-category" class="visually-hidden">Filter by category</label>
-                <select id="filter-category" aria-label="Filter by category">
-                  <option value="all">All Categories</option>
-                  <option value="work">Work</option>
-                  <option value="personal">Personal</option>
-                  <option value="study">Study</option>
-                  <option value="health">Health</option>
-                  <option value="finance">Finance</option>
-                  <option value="general">General</option>
-                </select>
-
-                <label for="sort-tasks" class="visually-hidden">Sort tasks</label>
-                <select id="sort-tasks" aria-label="Sort tasks">
-                  <option value="newest">Newest First</option>
-                  <option value="priority">Priority (High–Low)</option>
-                  <option value="due-date">Due Date</option>
-                </select>
-              </div>
-            </div>
-          </search>
+    <!-- Main Workspace Column -->
+    <div class="workspace-column">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" id="mobile-menu-btn" class="icon-button mobile-menu-btn" aria-label="Open navigation menu" aria-expanded="false">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+          <div>
+            <h1 id="view-title" class="page-title">Dashboard</h1>
+            <p id="view-subtitle" class="page-subtitle">Overview of your tasks, deadlines, and productivity analytics</p>
+          </div>
         </div>
 
-        <!-- API Error Banner -->
+        <div class="topbar-actions">
+          <button type="button" id="quick-add-nav-btn" class="btn btn-primary btn-sm">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            <span>New Task</span>
+          </button>
+
+          <button type="button" id="theme-toggle" class="icon-button theme-toggle" aria-label="Toggle color theme">
+            <span class="theme-icon theme-icon-sun" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="4"></circle>
+                <path d="M12 2v2"></path>
+                <path d="M12 20v2"></path>
+                <path d="m4.93 4.93 1.41 1.41"></path>
+                <path d="m17.66 17.66 1.41 1.41"></path>
+                <path d="M2 12h2"></path>
+                <path d="M20 12h2"></path>
+                <path d="m6.34 17.66-1.41 1.41"></path>
+                <path d="m19.07 4.93-1.41 1.41"></path>
+              </svg>
+            </span>
+            <span class="theme-icon theme-icon-moon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+              </svg>
+            </span>
+            <span class="theme-label" id="theme-toggle-label">Dark mode</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="main-content">
+        <!-- Global API Error Banner -->
         <div id="api-error-banner" class="error-banner" role="alert" hidden>
           <span id="api-error-text">Unable to reach the TaskFlow server. Please check that the Flask backend is running.</span>
           <button type="button" id="retry-load-btn" class="btn btn-secondary btn-sm">Retry</button>
         </div>
 
-        <!-- Loading State -->
+        <!-- Global Loading Indicator -->
         <div id="loading-state" class="loading-state" role="status" aria-live="polite" hidden>
           <span class="spinner" aria-hidden="true"></span>
-          <span>Loading your tasks...</span>
+          <span>Syncing tasks from SQLite...</span>
         </div>
 
-        <!-- Task List -->
-        <ul id="task-list" class="task-list" aria-live="polite"></ul>
+        <!-- ==============================================================
+             VIEW 1: DASHBOARD (Summary Cards, Charts, Focused Lists)
+             ============================================================== -->
+        <section id="view-dashboard" class="app-view" aria-labelledby="view-title">
+          <!-- 5 Summary Cards -->
+          <div class="stats-grid-5">
+            <article class="stat-card">
+              <div class="stat-icon stat-icon-total" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect width="8" height="4" x="8" y="2" rx="1" ry="1"></rect>
+                  <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+                </svg>
+              </div>
+              <div class="stat-info">
+                <span class="stat-label">Total Tasks</span>
+                <strong class="stat-value" id="stat-total">0</strong>
+              </div>
+            </article>
 
-        <!-- Empty State -->
-        <div id="empty-state" class="empty-state" hidden>
-          <div class="empty-illustration" aria-hidden="true">
-            <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"></path>
-              <path d="m9 12 2 2 4-4"></path>
-            </svg>
+            <article class="stat-card">
+              <div class="stat-icon stat-icon-completed" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                  <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                </svg>
+              </div>
+              <div class="stat-info">
+                <span class="stat-label">Completed</span>
+                <strong class="stat-value" id="stat-completed">0</strong>
+              </div>
+            </article>
+
+            <article class="stat-card">
+              <div class="stat-icon stat-icon-pending" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <polyline points="12 6 12 12 16 14"></polyline>
+                </svg>
+              </div>
+              <div class="stat-info">
+                <span class="stat-label">Pending</span>
+                <strong class="stat-value" id="stat-pending">0</strong>
+              </div>
+            </article>
+
+            <article class="stat-card">
+              <div class="stat-icon stat-icon-overdue" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                  <line x1="12" y1="9" x2="12" y2="13"></line>
+                  <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                </svg>
+              </div>
+              <div class="stat-info">
+                <span class="stat-label">Overdue</span>
+                <strong class="stat-value" id="stat-overdue">0</strong>
+              </div>
+            </article>
+
+            <article class="stat-card">
+              <div class="stat-icon stat-icon-rate" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 20V10"></path>
+                  <path d="M18 20V4"></path>
+                  <path d="M6 20v-4"></path>
+                </svg>
+              </div>
+              <div class="stat-info">
+                <span class="stat-label">Completion</span>
+                <strong class="stat-value" id="stat-rate">0%</strong>
+              </div>
+            </article>
           </div>
-          <h3 id="empty-title" class="empty-title">No tasks yet</h3>
-          <p id="empty-description" class="empty-description">
-            Add your first task above to start organizing your day with TaskFlow.
-          </p>
-          <button type="button" id="reset-filters-btn" class="btn btn-secondary btn-sm" hidden>
-            Reset Search &amp; Filters
-          </button>
-        </div>
-      </section>
-    </main>
 
-    <footer class="app-footer">
-      <p>TaskFlow &mdash; Full-Stack Task Manager built with HTML5, CSS3, Vanilla JavaScript, Python Flask &amp; SQLite.</p>
-    </footer>
+          <!-- Progress Bar -->
+          <div class="progress-card">
+            <div class="progress-header">
+              <div>
+                <span class="progress-title">Overall Progress</span>
+                <span class="progress-summary" id="progress-summary">0 of 0 tasks completed</span>
+              </div>
+              <span class="progress-percent" id="progress-percent">0%</span>
+            </div>
+            <div class="progress-track" role="progressbar" aria-label="Task completion progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-bar-track">
+              <div class="progress-fill" id="progress-fill"></div>
+            </div>
+          </div>
+
+          <!-- Analytics & Charts Grid -->
+          <section class="analytics-section" aria-label="Analytics and Charts">
+            <div class="charts-grid">
+              <article class="card chart-card">
+                <div class="card-header">
+                  <h2 class="card-title">Weekly Task Completion</h2>
+                  <span class="card-badge">Last 7 days</span>
+                </div>
+                <div class="chart-wrap">
+                  <canvas id="chart-weekly"></canvas>
+                </div>
+              </article>
+
+              <article class="card chart-card">
+                <div class="card-header">
+                  <h2 class="card-title">Completed vs Pending</h2>
+                  <span class="card-badge">Status</span>
+                </div>
+                <div class="chart-wrap">
+                  <canvas id="chart-status"></canvas>
+                </div>
+              </article>
+
+              <article class="card chart-card">
+                <div class="card-header">
+                  <h2 class="card-title">Tasks by Priority</h2>
+                  <span class="card-badge">Distribution</span>
+                </div>
+                <div class="chart-wrap">
+                  <canvas id="chart-priority"></canvas>
+                </div>
+              </article>
+
+              <article class="card chart-card">
+                <div class="card-header">
+                  <h2 class="card-title">Tasks by Category</h2>
+                  <span class="card-badge">Breakdown</span>
+                </div>
+                <div class="chart-wrap">
+                  <canvas id="chart-category"></canvas>
+                </div>
+              </article>
+            </div>
+          </section>
+
+          <!-- Focused Sections: Today, Upcoming, High Priority, Recently Completed -->
+          <section class="insights-grid" aria-label="Focused Task Lists">
+            <article class="card insight-card">
+              <div class="card-header">
+                <h2 class="card-title">Today's Tasks</h2>
+                <button type="button" class="btn btn-ghost btn-xs" data-jump-view="my-day">View all</button>
+              </div>
+              <ul id="insight-today" class="mini-task-list"></ul>
+            </article>
+
+            <article class="card insight-card">
+              <div class="card-header">
+                <h2 class="card-title">Upcoming Deadlines</h2>
+                <button type="button" class="btn btn-ghost btn-xs" data-jump-view="upcoming">View all</button>
+              </div>
+              <ul id="insight-upcoming" class="mini-task-list"></ul>
+            </article>
+
+            <article class="card insight-card">
+              <div class="card-header">
+                <h2 class="card-title">High-Priority Tasks</h2>
+                <button type="button" class="btn btn-ghost btn-xs" id="jump-high-priority">View all</button>
+              </div>
+              <ul id="insight-high" class="mini-task-list"></ul>
+            </article>
+
+            <article class="card insight-card">
+              <div class="card-header">
+                <h2 class="card-title">Recently Completed</h2>
+                <button type="button" class="btn btn-ghost btn-xs" data-jump-view="completed">View all</button>
+              </div>
+              <ul id="insight-completed" class="mini-task-list"></ul>
+            </article>
+          </section>
+        </section>
+
+        <!-- ==============================================================
+             VIEW 2: TASK WORKSPACE (All Tasks / My Day / Upcoming / Completed)
+             ============================================================== -->
+        <section id="view-tasks" class="app-view" hidden>
+          <!-- Add Task Composer -->
+          <section id="composer-card" class="card composer-card" aria-labelledby="composer-heading">
+            <h2 id="composer-heading" class="section-heading">Add New Task</h2>
+            <form id="task-form" class="task-form" novalidate>
+              <div class="form-row-main">
+                <div class="field field-title">
+                  <label for="task-title">
+                    Task Title <span class="required-mark" aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="task-title"
+                    name="title"
+                    placeholder="e.g., Finalize Q4 analytics report"
+                    maxlength="120"
+                    required
+                    autocomplete="off"
+                    data-error="task-title-error"
+                  >
+                  <div id="task-title-error" class="error-msg" role="alert">
+                    <span aria-hidden="true">!</span> Please enter a task title (cannot be empty or spaces only).
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-row-meta">
+                <div class="field">
+                  <label for="task-priority">Priority</label>
+                  <select id="task-priority" name="priority">
+                    <option value="medium" selected>Medium</option>
+                    <option value="high">High</option>
+                    <option value="low">Low</option>
+                  </select>
+                </div>
+
+                <div class="field">
+                  <label for="task-category">Category</label>
+                  <select id="task-category" name="category">
+                    <option value="work" selected>Work</option>
+                    <option value="personal">Personal</option>
+                    <option value="study">Study</option>
+                    <option value="health">Health</option>
+                    <option value="finance">Finance</option>
+                    <option value="general">General</option>
+                  </select>
+                </div>
+
+                <div class="field">
+                  <label for="task-due-date">Due Date</label>
+                  <input type="date" id="task-due-date" name="dueDate">
+                </div>
+
+                <div class="field field-submit">
+                  <button type="submit" class="btn btn-primary" id="add-task-btn">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <line x1="12" y1="5" x2="12" y2="19"></line>
+                      <line x1="5" y1="12" x2="19" y2="12"></line>
+                    </svg>
+                    <span>Add Task</span>
+                  </button>
+                </div>
+              </div>
+            </form>
+          </section>
+
+          <!-- Search, Filters & Task List -->
+          <section class="card tasks-section" aria-labelledby="tasks-heading">
+            <div class="tasks-toolbar">
+              <div class="tasks-toolbar-top">
+                <h2 id="tasks-heading" class="section-heading">Tasks</h2>
+                <button type="button" id="clear-completed-btn" class="btn btn-ghost btn-sm" hidden>
+                  Clear Completed
+                </button>
+              </div>
+
+              <search class="search-controls">
+                <div class="search-input-wrap">
+                  <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <path d="m21 21-4.3-4.3"></path>
+                  </svg>
+                  <label for="search-input" class="visually-hidden">Search tasks</label>
+                  <input
+                    type="search"
+                    id="search-input"
+                    name="q"
+                    placeholder="Search tasks by title or category..."
+                    autocomplete="off"
+                    autocorrect="off"
+                    autocapitalize="none"
+                    spellcheck="false"
+                  >
+                  <button type="button" id="clear-search-btn" class="clear-search-btn" aria-label="Clear search" hidden>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <line x1="18" y1="6" x2="6" y2="18"></line>
+                      <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                  </button>
+                </div>
+
+                <div class="filter-controls">
+                  <div class="filter-tabs" id="status-filter-tabs" role="group" aria-label="Filter tasks by status">
+                    <button type="button" class="filter-tab is-active" data-filter="all" aria-pressed="true">
+                      All <span class="tab-count" id="count-all">0</span>
+                    </button>
+                    <button type="button" class="filter-tab" data-filter="active" aria-pressed="false">
+                      Active <span class="tab-count" id="count-active">0</span>
+                    </button>
+                    <button type="button" class="filter-tab" data-filter="completed" aria-pressed="false">
+                      Completed <span class="tab-count" id="count-completed">0</span>
+                    </button>
+                  </div>
+
+                  <div class="select-filters">
+                    <label for="filter-priority" class="visually-hidden">Filter by priority</label>
+                    <select id="filter-priority" aria-label="Filter by priority">
+                      <option value="all">All Priorities</option>
+                      <option value="high">High Priority</option>
+                      <option value="medium">Medium Priority</option>
+                      <option value="low">Low Priority</option>
+                    </select>
+
+                    <label for="filter-category" class="visually-hidden">Filter by category</label>
+                    <select id="filter-category" aria-label="Filter by category">
+                      <option value="all">All Categories</option>
+                      <option value="work">Work</option>
+                      <option value="personal">Personal</option>
+                      <option value="study">Study</option>
+                      <option value="health">Health</option>
+                      <option value="finance">Finance</option>
+                      <option value="general">General</option>
+                    </select>
+
+                    <label for="sort-tasks" class="visually-hidden">Sort tasks</label>
+                    <select id="sort-tasks" aria-label="Sort tasks">
+                      <option value="newest">Newest First</option>
+                      <option value="due-date">Due Date</option>
+                      <option value="priority">Priority (High–Low)</option>
+                    </select>
+                  </div>
+                </div>
+              </search>
+            </div>
+
+            <ul id="task-list" class="task-list" aria-live="polite"></ul>
+
+            <!-- Empty State -->
+            <div id="empty-state" class="empty-state" hidden>
+              <div class="empty-illustration" aria-hidden="true">
+                <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"></path>
+                  <path d="m9 12 2 2 4-4"></path>
+                </svg>
+              </div>
+              <h3 id="empty-title" class="empty-title">No tasks yet</h3>
+              <p id="empty-description" class="empty-description">
+                Add your first task above to start organizing your day with TaskFlow.
+              </p>
+              <button type="button" id="reset-filters-btn" class="btn btn-secondary btn-sm" hidden>
+                Reset Search &amp; Filters
+              </button>
+            </div>
+          </section>
+        </section>
+
+        <!-- ==============================================================
+             VIEW 3: CATEGORIES
+             ============================================================== -->
+        <section id="view-categories" class="app-view" hidden>
+          <div id="categories-grid" class="categories-grid"></div>
+        </section>
+
+        <!-- ==============================================================
+             VIEW 4: SETTINGS
+             ============================================================== -->
+        <section id="view-settings" class="app-view" hidden>
+          <div class="settings-grid">
+            <article class="card settings-card">
+              <h2 class="section-heading">Appearance</h2>
+              <p class="settings-desc">Choose how TaskFlow looks. System follows your device theme automatically.</p>
+              <div class="settings-options" role="group" aria-label="Color theme">
+                <button type="button" class="btn btn-secondary settings-theme-btn" data-theme-choice="system">System Default</button>
+                <button type="button" class="btn btn-secondary settings-theme-btn" data-theme-choice="light">Light Mode</button>
+                <button type="button" class="btn btn-secondary settings-theme-btn" data-theme-choice="dark">Dark Mode</button>
+              </div>
+            </article>
+
+            <article class="card settings-card">
+              <h2 class="section-heading">Data &amp; Workspace</h2>
+              <p class="settings-desc">All tasks are persisted in your local SQLite database via the Flask REST API.</p>
+              <div class="settings-options">
+                <button type="button" id="export-json-btn" class="btn btn-secondary">Export Tasks (JSON)</button>
+                <button type="button" id="settings-clear-completed-btn" class="btn btn-danger">Clear Completed Tasks</button>
+              </div>
+            </article>
+          </div>
+        </section>
+      </main>
+
+      <footer class="app-footer">
+        <p>TaskFlow &mdash; Full-Stack Productivity Dashboard built with HTML5, CSS3, Vanilla JS, Chart.js, Flask &amp; SQLite.</p>
+      </footer>
+    </div>
   </div>
 
   <!-- Edit Task Modal -->
